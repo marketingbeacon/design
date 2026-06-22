@@ -4,851 +4,1012 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Beacon.li — AI Implementation Orchestration</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            bg:      '#0B0B0F',
-            surface: '#13131A',
-            border:  '#1E1E2E',
-            blue:    '#3B82F6',
-            teal:    '#2DD4BF',
-            green:   '#22C55E',
-            muted:   '#4B5563',
-            dim:     '#6B7280',
-          },
-          fontFamily: {
-            sans: ['Inter', 'system-ui', 'sans-serif'],
-            mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
-          },
-        }
-      }
-    }
-  </script>
+  <link rel="icon" href="https://framerusercontent.com/images/Qt0zFzpeRFZ3fgrwjAaMm9tosQ.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,300;1,700&display=swap" rel="stylesheet" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
 
   <style>
-    /* ── Base ── */
+    /* ─────────────────────────────────────────
+       RESET + BASE
+    ───────────────────────────────────────── */
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #08090E;
+      --text: #F0F2F8;
+      --muted: #3D4460;
+      --dim: #1C1F2E;
+
+      /* per-step accent colors */
+      --c1: #22C55E;   /* Inception     — green  */
+      --c2: #4F8FFF;   /* Solutioning   — blue   */
+      --c3: #A78BFA;   /* Configuration — violet */
+      --c4: #F59E0B;   /* Testing       — amber  */
+      --c5: #06B6D4;   /* Data          — cyan   */
+      --c6: #F43F5E;   /* Cutover       — rose   */
+      --c7: #2DD4BF;   /* Hypercare     — teal   */
+    }
+
     html { scroll-behavior: smooth; }
+
     body {
-      background: #0B0B0F;
-      color: #F1F5F9;
+      background: var(--bg);
+      color: var(--text);
       font-family: 'Inter', system-ui, sans-serif;
       -webkit-font-smoothing: antialiased;
       overflow-x: hidden;
     }
 
-    /* ── Layout shell ── */
-    .split-shell {
-      display: flex;
-      align-items: flex-start;
-      max-width: 1280px;
-      margin: 0 auto;
-      padding: 0 2rem;
-      position: relative;
-    }
-
-    /* ── LEFT: sticky pane ── */
-    .left-pane {
-      position: sticky;
-      top: 0;
+    /* ─────────────────────────────────────────
+       INTRO HEADER
+    ───────────────────────────────────────── */
+    .intro {
       height: 100vh;
-      width: 42%;
-      flex-shrink: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      z-index: 10;
-    }
-
-    /* ── RIGHT: scroll column ── */
-    .right-pane {
-      flex: 1;
-      padding: 0 0 20vh 5%;
-    }
-
-    /* ── Logo stack ── */
-    .logo-stack {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0;
-      position: relative;
-    }
-
-    /* connector line running behind layers */
-    .logo-stack::before {
-      content: '';
-      position: absolute;
-      left: 50%;
-      top: 0; bottom: 0;
-      width: 1px;
-      background: linear-gradient(to bottom, transparent, #1E1E2E 15%, #1E1E2E 85%, transparent);
-      transform: translateX(-50%);
-      pointer-events: none;
-      z-index: 0;
-    }
-
-    /* ── Individual logo layer block ── */
-    .logo-layer {
-      position: relative;
-      z-index: 1;
-      width: 100%;
-      display: flex;
-      align-items: center;
-      gap: 1.25rem;
-      padding: 0.6rem 1.25rem;
-      border-radius: 12px;
-      cursor: default;
-      opacity: 0.28;
-      transform: scale(0.97);
-      transition: none; /* GSAP controls this */
-      will-change: opacity, transform, filter;
-    }
-
-    /* the visual swatch */
-    .layer-swatch {
-      flex-shrink: 0;
-      width: 52px;
-      height: 52px;
-      border-radius: 10px;
-      border: 1.5px solid #1E1E2E;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: 'JetBrains Mono', monospace;
-      font-weight: 600;
-      font-size: 1.4rem;
-      background: #13131A;
-      color: #6B7280;
-      transition: none;
-    }
-
-    .logo-layer.is-active .layer-swatch {
-      border-color: #2DD4BF;
-      background: #0D1F1E;
-      color: #2DD4BF;
-    }
-
-    /* layer meta */
-    .layer-meta { text-align: left; }
-    .layer-step {
-      font-size: 0.6rem;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: #374151;
-      margin-bottom: 0.2rem;
-    }
-    .layer-name {
-      font-size: 0.9rem;
-      font-weight: 600;
-      color: #9CA3AF;
-      line-height: 1.3;
-    }
-
-    .logo-layer.is-active .layer-step { color: #2DD4BF; }
-    .logo-layer.is-active .layer-name { color: #F1F5F9; }
-
-    /* active indicator bar */
-    .layer-indicator {
-      position: absolute;
-      left: 0; top: 50%;
-      transform: translateY(-50%) scaleY(0);
-      width: 3px;
-      height: 60%;
-      border-radius: 2px;
-      background: linear-gradient(to bottom, #3B82F6, #2DD4BF);
-      transform-origin: center;
-      transition: transform 0.3s ease;
-    }
-    .logo-layer.is-active .layer-indicator {
-      transform: translateY(-50%) scaleY(1);
-    }
-
-    /* ── LAYER-1 special: stepped path visual ── */
-    .swatch-path {
+      text-align: center;
       position: relative;
       overflow: hidden;
     }
-    .swatch-path svg { width: 32px; height: 32px; }
 
-    /* ── Right cards ── */
-    .step-card {
-      min-height: 85vh;
+    .intro-glow {
+      position: absolute;
+      width: 600px; height: 600px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(34,197,94,0.12) 0%, transparent 70%);
+      pointer-events: none;
+      animation: breathe 5s ease-in-out infinite;
+    }
+    @keyframes breathe {
+      0%,100% { transform: scale(1); opacity: 0.7; }
+      50%      { transform: scale(1.2); opacity: 1; }
+    }
+
+    .intro-label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--c1);
+      margin-bottom: 1.75rem;
+      position: relative;
+    }
+
+    .intro-title {
+      font-size: clamp(3rem, 6.5vw, 6rem);
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      line-height: 1;
+      position: relative;
+      margin-bottom: 1.5rem;
+    }
+    .intro-title em {
+      font-style: italic;
+      font-weight: 300;
+      color: rgba(240,242,248,0.4);
+    }
+
+    .intro-sub {
+      font-size: clamp(0.95rem, 1.5vw, 1.15rem);
+      font-weight: 400;
+      color: rgba(240,242,248,0.38);
+      letter-spacing: 0.01em;
+      position: relative;
+      max-width: 420px;
+      line-height: 1.65;
+    }
+
+    .scroll-cue {
+      position: absolute;
+      bottom: 3rem;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+      opacity: 0.3;
+      animation: float 2.5s ease-in-out infinite;
+    }
+    @keyframes float {
+      0%,100% { transform: translateX(-50%) translateY(0); }
+      50%      { transform: translateX(-50%) translateY(6px); }
+    }
+    .scroll-cue-line {
+      width: 1px; height: 48px;
+      background: linear-gradient(to bottom, transparent, var(--text));
+    }
+    .scroll-cue-label {
+      font-size: 0.6rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    /* ─────────────────────────────────────────
+       PINNED SCROLL CONTAINER  (700vh)
+    ───────────────────────────────────────── */
+    #pin-section {
+      height: 700vh;
+      position: relative;
+    }
+
+    #pin-sticky {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    /* ── Atmosphere layers ── */
+    .atmo {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      pointer-events: none;
+      transition: none;
+      will-change: opacity;
+    }
+    .atmo-1 { background: radial-gradient(ellipse 55% 55% at 60% 50%, rgba(34,197,94,0.13)  0%, transparent 70%); }
+    .atmo-2 { background: radial-gradient(ellipse 55% 55% at 60% 50%, rgba(79,143,255,0.13) 0%, transparent 70%); }
+    .atmo-3 { background: radial-gradient(ellipse 55% 55% at 60% 50%, rgba(167,139,250,0.13)0%, transparent 70%); }
+    .atmo-4 { background: radial-gradient(ellipse 55% 55% at 60% 50%, rgba(245,158,11,0.12) 0%, transparent 70%); }
+    .atmo-5 { background: radial-gradient(ellipse 55% 55% at 60% 50%, rgba(6,182,212,0.13)  0%, transparent 70%); }
+    .atmo-6 { background: radial-gradient(ellipse 55% 55% at 60% 50%, rgba(244,63,94,0.12)  0%, transparent 70%); }
+    .atmo-7 { background: radial-gradient(ellipse 55% 55% at 60% 50%, rgba(45,212,191,0.13) 0%, transparent 70%); }
+
+    /* subtle grid */
+    .bg-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.022) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.022) 1px, transparent 1px);
+      background-size: 72px 72px;
+      pointer-events: none;
+    }
+
+    /* ── Giant letter (center-right) ── */
+    #hero-glyph {
+      position: absolute;
+      right: 6vw;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 44vw;
+      height: 44vw;
+      max-width: 580px;
+      max-height: 580px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      will-change: transform, opacity;
+    }
+
+    .glyph {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      will-change: opacity, transform;
+    }
+
+    /* The letter itself */
+    .glyph-letter {
+      font-size: 52vw;
+      font-weight: 900;
+      letter-spacing: -0.06em;
+      line-height: 1;
+      /* outlined, no fill */
+      -webkit-text-stroke: 1.5px currentColor;
+      color: transparent;
+      user-select: none;
+      position: absolute;
+      /* scale slightly oversized so glow bleeds to edges */
+      transform: scale(0.18);
+      transform-origin: center;
+    }
+
+    /* filled inner glow layer */
+    .glyph-fill {
+      font-size: 52vw;
+      font-weight: 900;
+      letter-spacing: -0.06em;
+      line-height: 1;
+      user-select: none;
+      position: absolute;
+      transform: scale(0.18);
+      transform-origin: center;
+      opacity: 0.06;
+    }
+
+    /* active glyph state — driven by JS class */
+    .glyph.active {
+      opacity: 1;
+    }
+
+    /* ── Left column ── */
+    #left-col {
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 52%;
       display: flex;
       flex-direction: column;
       justify-content: center;
-      padding: 4rem 0;
-      border-bottom: 1px solid #1E1E2E;
-      position: relative;
+      padding: 0 0 0 7vw;
+      pointer-events: none;
+      z-index: 20;
     }
-    .step-card:last-child { border-bottom: none; }
 
-    .card-eyebrow {
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
-      font-size: 0.68rem;
+    /* Step counter */
+    .step-counter {
+      font-size: 0.65rem;
       font-weight: 700;
       letter-spacing: 0.14em;
       text-transform: uppercase;
-      color: #2DD4BF;
-      margin-bottom: 1.25rem;
-    }
-    .card-eyebrow-num {
-      font-family: 'JetBrains Mono', monospace;
-      background: rgba(45,212,191,0.1);
-      border: 1px solid rgba(45,212,191,0.25);
-      border-radius: 4px;
-      padding: 0.15rem 0.5rem;
-    }
-
-    .card-title {
-      font-size: clamp(1.8rem, 3vw, 2.6rem);
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      line-height: 1.1;
-      color: #F8FAFC;
-      margin-bottom: 1rem;
-    }
-    .card-title .hl {
-      background: linear-gradient(135deg, #3B82F6, #2DD4BF);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-    }
-
-    .card-body {
-      font-size: 0.975rem;
-      line-height: 1.75;
-      color: #6B7280;
-      max-width: 520px;
-      margin-bottom: 1.75rem;
-    }
-    .card-body strong { color: #CBD5E1; font-weight: 600; }
-
-    /* comparison pill row */
-    .compare-row {
-      display: flex;
-      flex-direction: column;
-      gap: 0.55rem;
-      max-width: 520px;
-    }
-    .compare-item {
+      color: var(--muted);
+      margin-bottom: 2rem;
       display: flex;
       align-items: center;
       gap: 0.75rem;
-      padding: 0.65rem 1rem;
-      border-radius: 8px;
-      font-size: 0.82rem;
-      font-weight: 500;
     }
-    .compare-item.bad {
-      background: rgba(239,68,68,0.06);
-      border: 1px solid rgba(239,68,68,0.15);
-      color: #9CA3AF;
-    }
-    .compare-item.bad .icon { color: #EF4444; }
-
-    .compare-item.good {
-      background: rgba(45,212,191,0.06);
-      border: 1px solid rgba(45,212,191,0.2);
-      color: #E2E8F0;
-    }
-    .compare-item.good .icon { color: #2DD4BF; }
-
-    /* metric badges */
-    .metrics-row {
-      display: flex;
-      gap: 1rem;
-      flex-wrap: wrap;
-      margin-top: 1.5rem;
-    }
-    .metric {
-      background: #13131A;
-      border: 1px solid #1E1E2E;
-      border-radius: 8px;
-      padding: 0.75rem 1.25rem;
-      text-align: center;
-    }
-    .metric-n {
-      font-size: 1.4rem;
+    .step-counter .num {
+      font-size: 1rem;
       font-weight: 800;
-      letter-spacing: -0.03em;
-      background: linear-gradient(135deg, #3B82F6, #2DD4BF);
+      font-variant-numeric: tabular-nums;
+      color: var(--accent-live);
+      transition: color 0.5s;
+      letter-spacing: -0.02em;
+    }
+    .step-counter .divider {
+      width: 32px; height: 1px;
+      background: var(--muted);
+    }
+
+    /* Content panels */
+    .panel {
+      position: absolute;
+      /* top/left are set by left-col context */
+      width: 100%;
+      opacity: 0;
+      transform: translateY(18px);
+      pointer-events: none;
+      will-change: opacity, transform;
+    }
+    .panel.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .panel-phase {
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      margin-bottom: 1.1rem;
+      /* color set inline via CSS var */
+    }
+
+    .panel-headline {
+      font-size: clamp(2.4rem, 4.5vw, 4rem);
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      line-height: 1.02;
+      color: var(--text);
+      margin-bottom: 1.4rem;
+    }
+    .panel-headline em {
+      font-style: italic;
+      font-weight: 300;
+    }
+
+    .panel-body {
+      font-size: 0.9rem;
+      font-weight: 400;
+      color: rgba(240,242,248,0.42);
+      line-height: 1.7;
+      max-width: 360px;
+      margin-bottom: 2rem;
+    }
+
+    /* Big metric */
+    .panel-metric {
+      display: flex;
+      align-items: baseline;
+      gap: 0.6rem;
+    }
+    .metric-value {
+      font-size: clamp(2.8rem, 5vw, 4.5rem);
+      font-weight: 900;
+      letter-spacing: -0.05em;
+      line-height: 1;
+    }
+    .metric-label {
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: rgba(240,242,248,0.35);
+      letter-spacing: 0.02em;
+      max-width: 120px;
+      line-height: 1.4;
+    }
+
+    /* ── Logo builder (bottom-left) ── */
+    #logo-row {
+      position: absolute;
+      bottom: 2.8rem;
+      left: 7vw;
+      display: flex;
+      align-items: center;
+      gap: 0;
+      z-index: 30;
+    }
+
+    .logo-part {
+      font-size: 1.5rem;
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      color: var(--muted);
+      transition: color 0.4s ease, text-shadow 0.4s ease;
+      line-height: 1;
+      cursor: default;
+      user-select: none;
+    }
+    .logo-part.lit {
+      color: var(--accent-live);
+      text-shadow: 0 0 20px var(--accent-live);
+    }
+    /* The path glyph for step 1 */
+    .logo-part-path {
+      display: inline-flex;
+      align-items: center;
+      margin-right: 0.2rem;
+      opacity: 0.25;
+      transition: opacity 0.4s, filter 0.4s;
+    }
+    .logo-part-path.lit {
+      opacity: 1;
+      filter: drop-shadow(0 0 6px var(--c1));
+    }
+    .logo-part-path svg { width: 18px; height: 18px; }
+
+    /* ── Step progress dots ── */
+    #step-dots {
+      position: absolute;
+      right: 2.5rem;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      z-index: 30;
+    }
+    .sdot {
+      width: 4px; height: 4px;
+      border-radius: 50%;
+      background: var(--muted);
+      transition: all 0.35s ease;
+      cursor: pointer;
+    }
+    .sdot.active {
+      height: 20px;
+      border-radius: 2px;
+      background: var(--accent-live);
+    }
+
+    /* ── Noise grain overlay ── */
+    .grain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1000;
+      opacity: 0.025;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+      background-size: 180px 180px;
+    }
+
+    /* ─────────────────────────────────────────
+       OUTRO
+    ───────────────────────────────────────── */
+    .outro {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      border-top: 1px solid rgba(255,255,255,0.04);
+    }
+
+    .outro-glow {
+      position: absolute;
+      width: 800px; height: 500px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(45,212,191,0.1) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .outro-stat-row {
+      display: flex;
+      gap: 5rem;
+      margin-bottom: 4rem;
+      position: relative;
+    }
+    .outro-stat { text-align: center; }
+    .outro-stat-n {
+      font-size: 3.5rem;
+      font-weight: 900;
+      letter-spacing: -0.05em;
+      line-height: 1;
+      background: linear-gradient(135deg, #4F8FFF, #2DD4BF);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
     }
-    .metric-l {
-      font-size: 0.68rem;
-      color: #6B7280;
-      margin-top: 0.1rem;
-    }
-
-    /* ── Progress bar at top ── */
-    #scroll-bar {
-      position: fixed;
-      top: 0; left: 0;
-      height: 2px;
-      background: linear-gradient(90deg, #3B82F6, #2DD4BF);
-      z-index: 999;
-      width: 0%;
-      transition: width 0.1s linear;
-    }
-
-    /* ── Section header ── */
-    .section-header {
-      text-align: center;
-      padding: 8rem 2rem 5rem;
-      max-width: 760px;
-      margin: 0 auto;
-    }
-    .section-kicker {
-      font-size: 0.7rem;
-      font-weight: 700;
-      letter-spacing: 0.14em;
+    .outro-stat-l {
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
       text-transform: uppercase;
-      color: #2DD4BF;
-      margin-bottom: 1rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
+      color: rgba(240,242,248,0.28);
+      margin-top: 0.4rem;
     }
-    .kicker-dot {
-      width: 5px; height: 5px;
-      border-radius: 50%;
-      background: #2DD4BF;
-      animation: blink 2s ease-in-out infinite;
-    }
-    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
 
-    .section-title {
-      font-size: clamp(2.2rem, 4vw, 3.5rem);
-      font-weight: 800;
+    .outro-headline {
+      font-size: clamp(2.5rem, 5vw, 4.5rem);
+      font-weight: 900;
       letter-spacing: -0.04em;
-      line-height: 1.08;
-      color: #F8FAFC;
-      margin-bottom: 1.2rem;
+      line-height: 1.04;
+      margin-bottom: 1.25rem;
+      position: relative;
     }
-    .section-sub {
-      font-size: 1.05rem;
-      color: #6B7280;
-      line-height: 1.7;
+    .outro-sub {
+      font-size: 1rem;
+      color: rgba(240,242,248,0.35);
+      margin-bottom: 2.5rem;
+      position: relative;
     }
-    .section-sub strong { color: #94A3B8; }
 
-    /* ── Bottom CTA ── */
-    .bottom-cta {
-      text-align: center;
-      padding: 6rem 2rem 8rem;
-      border-top: 1px solid #1E1E2E;
-    }
-    .cta-primary {
+    .btn-cta {
       display: inline-flex;
       align-items: center;
       gap: 0.5rem;
-      background: linear-gradient(135deg, #3B82F6, #2DD4BF);
-      color: #fff;
-      font-size: 0.9rem;
+      padding: 0.9rem 2.5rem;
+      background: #F0F2F8;
+      color: #08090E;
+      font-size: 0.88rem;
       font-weight: 700;
-      padding: 0.85rem 2.25rem;
-      border-radius: 8px;
+      letter-spacing: 0.01em;
+      border-radius: 7px;
       border: none;
       cursor: pointer;
-      box-shadow: 0 0 32px rgba(59,130,246,0.3);
-      transition: transform 0.2s, box-shadow 0.2s;
       text-decoration: none;
+      transition: opacity 0.2s, transform 0.2s;
+      position: relative;
     }
-    .cta-primary:hover { transform: translateY(-2px); box-shadow: 0 4px 40px rgba(59,130,246,0.4); }
-    .cta-ghost {
-      display: inline-flex;
+    .btn-cta:hover { opacity: 0.88; transform: translateY(-1px); }
+
+    /* ─────────────────────────────────────────
+       TOPBAR
+    ───────────────────────────────────────── */
+    #topbar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 58px;
+      display: flex;
       align-items: center;
-      gap: 0.5rem;
-      background: transparent;
-      color: #9CA3AF;
+      justify-content: space-between;
+      padding: 0 2.5rem;
+      z-index: 200;
+      background: linear-gradient(to bottom, rgba(8,9,14,0.9) 0%, transparent 100%);
+      backdrop-filter: blur(0);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
       font-size: 0.9rem;
-      font-weight: 500;
-      padding: 0.85rem 2rem;
-      border-radius: 8px;
-      border: 1px solid #1E1E2E;
-      cursor: pointer;
-      transition: border-color 0.2s, color 0.2s;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text);
       text-decoration: none;
-      margin-left: 1rem;
     }
-    .cta-ghost:hover { border-color: #374151; color: #E2E8F0; }
-
-    /* ── Scroll-progress counter ── */
-    .left-progress {
-      position: absolute;
-      bottom: 2.5rem;
-      left: 50%;
-      transform: translateX(-50%);
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.65rem;
-      color: #374151;
-      letter-spacing: 0.1em;
-      white-space: nowrap;
+    .brand-beacon {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: #22C55E;
+      box-shadow: 0 0 8px #22C55E;
+      animation: blink 2.5s ease-in-out infinite;
     }
-    .left-progress span { color: #2DD4BF; }
+    @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0.35;} }
 
-    /* ── Responsive ── */
-    @media (max-width: 768px) {
-      .split-shell { flex-direction: column; padding: 0 1rem; }
-      .left-pane { position: relative; height: auto; width: 100%; padding: 3rem 0 2rem; }
-      .right-pane { padding: 0 0 10vh 0; }
-      .logo-stack { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
-      .logo-stack::before { display: none; }
-      .layer-meta { display: none; }
-      .logo-layer { width: auto; padding: 0.5rem; }
+    .nav-cta {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.48rem 1.1rem;
+      background: rgba(240,242,248,0.07);
+      border: 1px solid rgba(240,242,248,0.1);
+      border-radius: 6px;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.2s;
+      letter-spacing: 0.01em;
+    }
+    .nav-cta:hover { background: rgba(240,242,248,0.12); }
+
+    /* mobile */
+    @media (max-width: 700px) {
+      #hero-glyph { right: -5vw; width: 70vw; height: 70vw; opacity: 0.5; }
+      #left-col { width: 100%; padding: 0 1.5rem; }
+      .panel-headline { font-size: 2.2rem; }
+      .outro-stat-row { gap: 2.5rem; }
+      .outro-stat-n { font-size: 2.5rem; }
     }
   </style>
 </head>
 <body>
 
-<!-- scroll progress bar -->
-<div id="scroll-bar"></div>
+<!-- grain -->
+<div class="grain" aria-hidden="true"></div>
 
-<!-- ══════════════════════
-     SECTION HEADER
-══════════════════════ -->
-<div class="section-header">
-  <div class="section-kicker">
-    <div class="kicker-dot"></div>
-    AI Execution Layer · 7 Orchestrated Stages
+<!-- ── Topbar ── -->
+<header id="topbar">
+  <a href="#" class="brand">
+    <div class="brand-beacon"></div>
+    beacon.li
+  </a>
+  <button class="nav-cta">Book demo</button>
+</header>
+
+
+<!-- ══════════════════════════════════
+     INTRO
+══════════════════════════════════ -->
+<section class="intro">
+  <div class="intro-glow"></div>
+  <p class="intro-label">AI Implementation Layer</p>
+  <h1 class="intro-title">
+    From signed<br/><em>to live.</em>
+  </h1>
+  <p class="intro-sub">Seven orchestrated stages. Zero manual coordination.</p>
+  <div class="scroll-cue" aria-hidden="true">
+    <div class="scroll-cue-line"></div>
+    <span class="scroll-cue-label">Scroll</span>
   </div>
-  <h2 class="section-title">Implementation that runs itself.<br/>Not your spreadsheet.</h2>
-  <p class="section-sub">
-    Traditional PSA tools hand you a Gantt chart and wish you luck.
-    <strong>Beacon replaces manual coordination</strong> with an intelligent orchestration layer
-    that drives every stage — from first intake to post-live support — automatically.
-  </p>
-</div>
+</section>
 
-<!-- ══════════════════════
-     STICKY SPLIT
-══════════════════════ -->
-<div class="split-shell" id="split-shell">
 
-  <!-- ── LEFT: Sticky logo timeline ── -->
-  <div class="left-pane" id="left-pane">
-    <div class="logo-stack" id="logo-stack">
+<!-- ══════════════════════════════════
+     PINNED SCROLL SECTION
+══════════════════════════════════ -->
+<section id="pin-section">
+  <div id="pin-sticky">
 
-      <!-- Layer 1: Inception — stepped path -->
-      <div class="logo-layer" id="logo-layer-1">
-        <div class="layer-indicator"></div>
-        <div class="layer-swatch swatch-path">
-          <!-- SVG placeholder: replace with actual "left green stepped path" SVG -->
-          <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M4 24 L4 14 L12 14 L12 8 L20 8 L20 4 L28 4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="4" cy="24" r="2.5" fill="currentColor"/>
-          </svg>
-        </div>
-        <div class="layer-meta">
-          <div class="layer-step">Step 01</div>
-          <div class="layer-name">Inception</div>
+    <!-- bg grid -->
+    <div class="bg-grid" aria-hidden="true"></div>
+
+    <!-- atmosphere layers -->
+    <div class="atmo atmo-1" id="atmo-1" aria-hidden="true"></div>
+    <div class="atmo atmo-2" id="atmo-2" aria-hidden="true"></div>
+    <div class="atmo atmo-3" id="atmo-3" aria-hidden="true"></div>
+    <div class="atmo atmo-4" id="atmo-4" aria-hidden="true"></div>
+    <div class="atmo atmo-5" id="atmo-5" aria-hidden="true"></div>
+    <div class="atmo atmo-6" id="atmo-6" aria-hidden="true"></div>
+    <div class="atmo atmo-7" id="atmo-7" aria-hidden="true"></div>
+
+    <!-- ── Giant letter display (right) ── -->
+    <div id="hero-glyph" aria-hidden="true">
+
+      <!-- Step 1: Inception — stepped path -->
+      <div class="glyph" id="glyph-1">
+        <svg viewBox="0 0 420 420" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:78%;height:78%;color:#22C55E;">
+          <!-- SVG PLACEHOLDER — replace with your actual Inception path SVG -->
+          <!-- Stepped path descending left-to-right -->
+          <path d="M40 380 L40 240 L130 240 L130 140 L220 140 L220 60 L340 60"
+                stroke="currentColor" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"
+                opacity="0.9"/>
+          <circle cx="40" cy="380" r="18" fill="currentColor"/>
+          <circle cx="340" cy="60" r="10" fill="currentColor" opacity="0.5"/>
+          <!-- Glow filter applied via JS -->
+        </svg>
+      </div>
+
+      <!-- Step 2: Solutioning — 'be' -->
+      <div class="glyph" id="glyph-2">
+        <!--
+          SVG PLACEHOLDER — replace with your actual 'be' letterform SVG paths.
+          Current: rendered text for sizing reference.
+        -->
+        <span class="glyph-letter" style="-webkit-text-stroke-color:#4F8FFF;">be</span>
+        <span class="glyph-fill"   style="color:#4F8FFF;">be</span>
+      </div>
+
+      <!-- Step 3: Configuration — 'a' -->
+      <div class="glyph" id="glyph-3">
+        <!--
+          SVG PLACEHOLDER — replace with your 'a' letterform SVG.
+        -->
+        <span class="glyph-letter" style="-webkit-text-stroke-color:#A78BFA;">a</span>
+        <span class="glyph-fill"   style="color:#A78BFA;">a</span>
+      </div>
+
+      <!-- Step 4: Testing — 'c' -->
+      <div class="glyph" id="glyph-4">
+        <!--
+          SVG PLACEHOLDER — replace with your 'c' letterform SVG.
+        -->
+        <span class="glyph-letter" style="-webkit-text-stroke-color:#F59E0B;">c</span>
+        <span class="glyph-fill"   style="color:#F59E0B;">c</span>
+      </div>
+
+      <!-- Step 5: Data & Integration — 'o' -->
+      <div class="glyph" id="glyph-5">
+        <!--
+          SVG PLACEHOLDER — replace with your 'o' letterform SVG.
+        -->
+        <span class="glyph-letter" style="-webkit-text-stroke-color:#06B6D4;">o</span>
+        <span class="glyph-fill"   style="color:#06B6D4;">o</span>
+      </div>
+
+      <!-- Step 6: Cutover — 'n' -->
+      <div class="glyph" id="glyph-6">
+        <!--
+          SVG PLACEHOLDER — replace with your 'n' letterform SVG.
+        -->
+        <span class="glyph-letter" style="-webkit-text-stroke-color:#F43F5E;">n</span>
+        <span class="glyph-fill"   style="color:#F43F5E;">n</span>
+      </div>
+
+      <!-- Step 7: Hypercare — terminal period + dot -->
+      <div class="glyph" id="glyph-7">
+        <!--
+          SVG PLACEHOLDER — replace with your terminal period + green dot SVG.
+        -->
+        <svg viewBox="0 0 260 260" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:70%;height:70%;color:#2DD4BF;">
+          <circle cx="90" cy="200" r="52" fill="currentColor" opacity="0.9"/>
+          <circle cx="200" cy="200" r="24" fill="currentColor"/>
+        </svg>
+      </div>
+    </div><!-- /hero-glyph -->
+
+
+    <!-- ── Left content column ── -->
+    <div id="left-col">
+
+      <!-- step counter -->
+      <div class="step-counter" id="step-counter">
+        <span class="num" id="cnt-num">01</span>
+        <span class="divider"></span>
+        <span>of 07</span>
+      </div>
+
+      <!-- Panel 1 -->
+      <div class="panel visible" id="panel-1" style="--c: var(--c1);">
+        <p class="panel-phase" style="color:var(--c1);">Inception</p>
+        <h2 class="panel-headline">Know before<br/><em>you begin.</em></h2>
+        <p class="panel-body">CRM to structured brief, automatically. No discovery calls wasted on information you already own.</p>
+        <div class="panel-metric">
+          <span class="metric-value" style="color:var(--c1);">4h</span>
+          <span class="metric-value" style="color:rgba(240,242,248,0.18); font-size:2rem; margin: 0 0.3rem;">→</span>
+          <span class="metric-value" style="color:var(--c1);">12<span style="font-size:0.5em">min</span></span>
+          <span class="metric-label">kickoff prep</span>
         </div>
       </div>
 
-      <!-- Layer 2: Solutioning — 'be' -->
-      <div class="logo-layer" id="logo-layer-2">
-        <div class="layer-indicator"></div>
-        <div class="layer-swatch">
-          <!-- Replace with actual SVG for 'be' letterform -->
-          <span style="font-family:'JetBrains Mono',monospace;font-size:1.1rem;letter-spacing:-0.05em;">be</span>
-        </div>
-        <div class="layer-meta">
-          <div class="layer-step">Step 02</div>
-          <div class="layer-name">Solutioning</div>
+      <!-- Panel 2 -->
+      <div class="panel" id="panel-2">
+        <p class="panel-phase" style="color:var(--c2);">Solutioning</p>
+        <h2 class="panel-headline">Scope that<br/><em>closes deals.</em></h2>
+        <p class="panel-body">AI-generated SoW, dependency-mapped and e-signed. Scope creep starts here — and ends here.</p>
+        <div class="panel-metric">
+          <span class="metric-value" style="color:var(--c2);">62%</span>
+          <span class="metric-label">less scope creep</span>
         </div>
       </div>
 
-      <!-- Layer 3: Configuration — 'a' -->
-      <div class="logo-layer" id="logo-layer-3">
-        <div class="layer-indicator"></div>
-        <div class="layer-swatch">
-          <!-- Replace with actual SVG for 'a' letterform -->
-          <span>a</span>
-        </div>
-        <div class="layer-meta">
-          <div class="layer-step">Step 03</div>
-          <div class="layer-name">Configuration</div>
+      <!-- Panel 3 -->
+      <div class="panel" id="panel-3">
+        <p class="panel-phase" style="color:var(--c3);">Configuration</p>
+        <h2 class="panel-headline">Zero-touch.<br/><em>Zero surprises.</em></h2>
+        <p class="panel-body">Playbook-driven setup. Tenants, SSO, permissions, integrations — provisioned and validated without a ticket.</p>
+        <div class="panel-metric">
+          <span class="metric-value" style="color:var(--c3);">80%</span>
+          <span class="metric-label">setup automated</span>
         </div>
       </div>
 
-      <!-- Layer 4: Testing — 'c' -->
-      <div class="logo-layer" id="logo-layer-4">
-        <div class="layer-indicator"></div>
-        <div class="layer-swatch">
-          <!-- Replace with actual SVG for 'c' letterform -->
-          <span>c</span>
-        </div>
-        <div class="layer-meta">
-          <div class="layer-step">Step 04</div>
-          <div class="layer-name">Testing</div>
+      <!-- Panel 4 -->
+      <div class="panel" id="panel-4">
+        <p class="panel-phase" style="color:var(--c4);">Testing</p>
+        <h2 class="panel-headline">Bugs caught<br/><em>before UAT.</em></h2>
+        <p class="panel-body">Full regression suite runs before your customer touches a single screen. They confirm — not discover.</p>
+        <div class="panel-metric">
+          <span class="metric-value" style="color:var(--c4);">97%</span>
+          <span class="metric-label">pre-UAT pass rate</span>
         </div>
       </div>
 
-      <!-- Layer 5: Data & Integration — 'o' -->
-      <div class="logo-layer" id="logo-layer-5">
-        <div class="layer-indicator"></div>
-        <div class="layer-swatch">
-          <!-- Replace with actual SVG for 'o' letterform -->
-          <span>o</span>
-        </div>
-        <div class="layer-meta">
-          <div class="layer-step">Step 05</div>
-          <div class="layer-name">Data & Integration</div>
+      <!-- Panel 5 -->
+      <div class="panel" id="panel-5">
+        <p class="panel-phase" style="color:var(--c5);">Data &amp; Integration</p>
+        <h2 class="panel-headline">Migration,<br/><em>not prayers.</em></h2>
+        <p class="panel-body">Validated pipelines with row-level integrity checks and instant rollback. Go-live is a decision, not a gamble.</p>
+        <div class="panel-metric">
+          <span class="metric-value" style="color:var(--c5);">99.8%</span>
+          <span class="metric-label">migration accuracy</span>
         </div>
       </div>
 
-      <!-- Layer 6: Cutover — 'n' -->
-      <div class="logo-layer" id="logo-layer-6">
-        <div class="layer-indicator"></div>
-        <div class="layer-swatch">
-          <!-- Replace with actual SVG for 'n' letterform -->
-          <span>n</span>
-        </div>
-        <div class="layer-meta">
-          <div class="layer-step">Step 06</div>
-          <div class="layer-name">Cutover</div>
-        </div>
-      </div>
-
-      <!-- Layer 7: Hypercare — terminal period + green dot -->
-      <div class="logo-layer" id="logo-layer-7">
-        <div class="layer-indicator"></div>
-        <div class="layer-swatch" style="gap:2px;flex-direction:row;align-items:flex-end;padding-bottom:6px;">
-          <!-- Replace with actual SVG for terminal period + green dot -->
-          <span style="font-size:1.8rem;line-height:1;margin-bottom:-2px;">.</span>
-          <span style="width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block;margin-bottom:4px;"></span>
-        </div>
-        <div class="layer-meta">
-          <div class="layer-step">Step 07</div>
-          <div class="layer-name">Hypercare</div>
+      <!-- Panel 6 -->
+      <div class="panel" id="panel-6">
+        <p class="panel-phase" style="color:var(--c6);">Cutover</p>
+        <h2 class="panel-headline">Go-live without<br/><em>the war room.</em></h2>
+        <p class="panel-body">Automated runbook. Sequential steps. Live health scoring. Your team watches a dashboard, not a spreadsheet.</p>
+        <div class="panel-metric">
+          <span class="metric-value" style="color:var(--c6);">4h</span>
+          <span class="metric-value" style="color:rgba(240,242,248,0.18); font-size:2rem; margin: 0 0.3rem;">→</span>
+          <span class="metric-value" style="color:var(--c6);">47<span style="font-size:0.5em">min</span></span>
+          <span class="metric-label">cutover duration</span>
         </div>
       </div>
 
-    </div><!-- /logo-stack -->
-
-    <!-- scroll counter -->
-    <div class="left-progress" id="left-progress">
-      Step <span id="progress-current">1</span> of 7
-    </div>
-  </div><!-- /left-pane -->
-
-
-  <!-- ── RIGHT: Scrolling cards ── -->
-  <div class="right-pane" id="right-pane">
-
-    <!-- ─── CARD 1: Inception ─── -->
-    <div class="step-card" id="card-1" data-layer="1">
-      <div class="card-eyebrow">
-        <span class="card-eyebrow-num">01</span>
-        Inception
-      </div>
-      <h3 class="card-title">Stop starting from<br/><span class="hl">a blank slide deck.</span></h3>
-      <p class="card-body">
-        Every enterprise implementation begins the same way: a post-sales handoff call, a half-filled discovery doc,
-        and a CS manager manually piecing together scope from Salesforce notes.
-        <strong>Beacon's Inception layer closes the loop the moment a deal is won.</strong>
-        It ingests CRM data, maps stakeholder roles, surfaces risk signals, and generates a structured
-        implementation brief — before your first kickoff invite goes out.
-      </p>
-      <div class="compare-row">
-        <div class="compare-item bad">
-          <span class="icon">✕</span>
-          PSA tools: Manual data entry from Salesforce into a new project record
-        </div>
-        <div class="compare-item good">
-          <span class="icon">✓</span>
-          Beacon: Auto-populated brief, risk flags, and resource allocation in minutes
+      <!-- Panel 7 -->
+      <div class="panel" id="panel-7">
+        <p class="panel-phase" style="color:var(--c7);">Hypercare</p>
+        <h2 class="panel-headline">Support that<br/><em>scales down.</em></h2>
+        <p class="panel-body">84% of post-launch tickets deflected by AI. Your CSMs only see the cases that genuinely need them.</p>
+        <div class="panel-metric">
+          <span class="metric-value" style="color:var(--c7);">84%</span>
+          <span class="metric-label">ticket deflection</span>
         </div>
       </div>
-      <div class="metrics-row">
-        <div class="metric"><div class="metric-n">4h → 12m</div><div class="metric-l">Kickoff prep time</div></div>
-        <div class="metric"><div class="metric-n">100%</div><div class="metric-l">CRM data captured</div></div>
-      </div>
-    </div>
 
-    <!-- ─── CARD 2: Solutioning ─── -->
-    <div class="step-card" id="card-2" data-layer="2">
-      <div class="card-eyebrow">
-        <span class="card-eyebrow-num">02</span>
-        Solutioning
-      </div>
-      <h3 class="card-title">Scope that <span class="hl">closes deals,</span><br/>not re-opens them.</h3>
-      <p class="card-body">
-        Vague SoWs create scope creep. Scope creep creates churn.
-        Beacon's Solutioning layer generates a <strong>precise, dependency-mapped Statement of Work</strong>
-        using your product's configuration library — so every deliverable is defined,
-        priced, and approved before an engineer touches a single setting.
-        No more "we assumed that was included."
-      </p>
-      <div class="compare-row">
-        <div class="compare-item bad">
-          <span class="icon">✕</span>
-          PSA tools: SoW drafted in Word, shared over email, version conflicts guaranteed
-        </div>
-        <div class="compare-item good">
-          <span class="icon">✓</span>
-          Beacon: Live SoW with e-sign, change tracking, and automatic milestone creation
-        </div>
-      </div>
-      <div class="metrics-row">
-        <div class="metric"><div class="metric-n">62%</div><div class="metric-l">Less scope creep</div></div>
-        <div class="metric"><div class="metric-n">3 days</div><div class="metric-l">SoW turnaround</div></div>
-      </div>
-    </div>
+    </div><!-- /left-col -->
 
-    <!-- ─── CARD 3: Configuration ─── -->
-    <div class="step-card" id="card-3" data-layer="3">
-      <div class="card-eyebrow">
-        <span class="card-eyebrow-num">03</span>
-        Configuration
-      </div>
-      <h3 class="card-title">Environment setup<br/><span class="hl">without the ticket queue.</span></h3>
-      <p class="card-body">
-        Configuration is where implementations stall. An engineer submits a request.
-        IT queues it. Someone misreads a spec. Rollback. Repeat.
-        <strong>Beacon's Configuration layer replaces that loop with automated playbooks</strong>
-        — provisioning tenants, applying role permissions, configuring integrations,
-        and running live validation checks against your product spec. No humans in the loop
-        for tier-1 setup tasks.
-      </p>
-      <div class="compare-row">
-        <div class="compare-item bad">
-          <span class="icon">✕</span>
-          PSA tools: Task assigned to engineer, manually executed, no automated validation
-        </div>
-        <div class="compare-item good">
-          <span class="icon">✓</span>
-          Beacon: Playbook triggers on milestone, runs atomically, surfaces failures instantly
-        </div>
-      </div>
-      <div class="metrics-row">
-        <div class="metric"><div class="metric-n">80%</div><div class="metric-l">Setup automated</div></div>
-        <div class="metric"><div class="metric-n">0</div><div class="metric-l">Config rework loops</div></div>
-      </div>
+
+    <!-- ── Logo builder (bottom) ── -->
+    <div id="logo-row" aria-hidden="true">
+      <!-- Step 1: path icon -->
+      <span class="logo-part-path" id="lp-0">
+        <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" style="color:var(--c1)">
+          <path d="M2 17 L2 10 L7 10 L7 6 L12 6 L12 3 L18 3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="2" cy="17" r="2" fill="currentColor"/>
+        </svg>
+      </span>
+      <span class="logo-part" id="lp-b">b</span>
+      <span class="logo-part" id="lp-e">e</span>
+      <span class="logo-part" id="lp-a">a</span>
+      <span class="logo-part" id="lp-c">c</span>
+      <span class="logo-part" id="lp-o">o</span>
+      <span class="logo-part" id="lp-n">n</span>
+      <span class="logo-part" id="lp-dot" style="margin-left:2px;">.</span>
     </div>
 
-    <!-- ─── CARD 4: Testing ─── -->
-    <div class="step-card" id="card-4" data-layer="4">
-      <div class="card-eyebrow">
-        <span class="card-eyebrow-num">04</span>
-        Testing
-      </div>
-      <h3 class="card-title">UAT that finds bugs<br/><span class="hl">before your customer does.</span></h3>
-      <p class="card-body">
-        Most PSA-managed UAT cycles are a shared spreadsheet of test cases,
-        manually executed by a customer who has never touched the product.
-        <strong>Beacon runs automated test suites against every environment</strong>
-        before a single user clicks accept — covering smoke tests, regression sets,
-        and edge-case validation. Your customer shows up to UAT to confirm, not discover.
-      </p>
-      <div class="compare-row">
-        <div class="compare-item bad">
-          <span class="icon">✕</span>
-          PSA tools: Customer-run UAT via spreadsheet, defects logged in a separate Jira
-        </div>
-        <div class="compare-item good">
-          <span class="icon">✓</span>
-          Beacon: Automated pre-UAT suite, defect triage AI, evidence auto-attached to milestone
-        </div>
-      </div>
-      <div class="metrics-row">
-        <div class="metric"><div class="metric-n">97%</div><div class="metric-l">Test pass rate pre-UAT</div></div>
-        <div class="metric"><div class="metric-n">2.5×</div><div class="metric-l">Faster acceptance</div></div>
-      </div>
+    <!-- ── Side progress dots ── -->
+    <div id="step-dots" aria-hidden="true">
+      <div class="sdot active" data-step="0"></div>
+      <div class="sdot" data-step="1"></div>
+      <div class="sdot" data-step="2"></div>
+      <div class="sdot" data-step="3"></div>
+      <div class="sdot" data-step="4"></div>
+      <div class="sdot" data-step="5"></div>
+      <div class="sdot" data-step="6"></div>
     </div>
 
-    <!-- ─── CARD 5: Data & Integration ─── -->
-    <div class="step-card" id="card-5" data-layer="5">
-      <div class="card-eyebrow">
-        <span class="card-eyebrow-num">05</span>
-        Data &amp; Integration
-      </div>
-      <h3 class="card-title">Migration pipelines,<br/><span class="hl">not migration prayers.</span></h3>
-      <p class="card-body">
-        Data migration is the stage most likely to blow your timeline.
-        Manual ETL scripts, last-minute schema surprises, and no rollback plan
-        turn a two-day task into a two-week crisis.
-        <strong>Beacon's Data layer runs validated, schema-mapped migration pipelines</strong>
-        with real-time integrity checks, automated reconciliation reports,
-        and one-click rollback — so go-live is a decision, not a gamble.
-      </p>
-      <div class="compare-row">
-        <div class="compare-item bad">
-          <span class="icon">✕</span>
-          PSA tools: Migration tracked as a single task; no visibility into record-level status
-        </div>
-        <div class="compare-item good">
-          <span class="icon">✓</span>
-          Beacon: Row-level progress, live reconciliation, automated anomaly flagging
-        </div>
-      </div>
-      <div class="metrics-row">
-        <div class="metric"><div class="metric-n">99.8%</div><div class="metric-l">Migration accuracy</div></div>
-        <div class="metric"><div class="metric-n">60%</div><div class="metric-l">Faster data go-live</div></div>
-      </div>
+  </div><!-- /pin-sticky -->
+</section><!-- /pin-section -->
+
+
+<!-- ══════════════════════════════════
+     OUTRO
+══════════════════════════════════ -->
+<section class="outro">
+  <div class="outro-glow"></div>
+  <div class="outro-stat-row">
+    <div class="outro-stat">
+      <div class="outro-stat-n">60%+</div>
+      <div class="outro-stat-l">Faster timelines</div>
     </div>
-
-    <!-- ─── CARD 6: Cutover ─── -->
-    <div class="step-card" id="card-6" data-layer="6">
-      <div class="card-eyebrow">
-        <span class="card-eyebrow-num">06</span>
-        Cutover
-      </div>
-      <h3 class="card-title">Go-live without<br/><span class="hl">the war room.</span></h3>
-      <p class="card-body">
-        The traditional cutover is a 10-person bridge call at midnight,
-        running through a 47-step runbook on a shared screen.
-        <strong>Beacon orchestrates cutover automatically</strong> — pre-flight health checks,
-        sequential cutover steps with conditional logic, real-time status dashboards,
-        and instant rollback triggers if a health check fails.
-        Your team watches the dashboard, not a spreadsheet.
-      </p>
-      <div class="compare-row">
-        <div class="compare-item bad">
-          <span class="icon">✕</span>
-          PSA tools: Manual runbook, checklist in Confluence, human coordination via Slack
-        </div>
-        <div class="compare-item good">
-          <span class="icon">✓</span>
-          Beacon: Automated runbook execution, conditional branching, live health scoring
-        </div>
-      </div>
-      <div class="metrics-row">
-        <div class="metric"><div class="metric-n">4h → 47m</div><div class="metric-l">Avg cutover duration</div></div>
-        <div class="metric"><div class="metric-n">Zero</div><div class="metric-l">Failed cutovers</div></div>
-      </div>
+    <div class="outro-stat">
+      <div class="outro-stat-n">7 days</div>
+      <div class="outro-stat-l">To first value</div>
     </div>
-
-    <!-- ─── CARD 7: Hypercare ─── -->
-    <div class="step-card" id="card-7" data-layer="7">
-      <div class="card-eyebrow">
-        <span class="card-eyebrow-num">07</span>
-        Hypercare
-      </div>
-      <h3 class="card-title">Post-launch support<br/><span class="hl">without the surge.</span></h3>
-      <p class="card-body">
-        The first 30 days after go-live flood your CS team with tier-1 tickets
-        that should never reach a human.
-        <strong>Beacon's Hypercare layer deflects 84% of post-launch tickets</strong>
-        through self-serve automation — intelligent triage, contextual knowledge surfacing,
-        and escalation routing that only involves your CSM when it genuinely needs them.
-        CSAT goes up. Burnout goes down.
-      </p>
-      <div class="compare-row">
-        <div class="compare-item bad">
-          <span class="icon">✕</span>
-          PSA tools: Hypercare = a shared inbox and a senior CSM on standby
-        </div>
-        <div class="compare-item good">
-          <span class="icon">✓</span>
-          Beacon: AI triage, self-serve resolution, escalation only for true edge cases
-        </div>
-      </div>
-      <div class="metrics-row">
-        <div class="metric"><div class="metric-n">84%</div><div class="metric-l">Ticket deflection</div></div>
-        <div class="metric"><div class="metric-n">4.8/5</div><div class="metric-l">Post-launch CSAT</div></div>
-      </div>
+    <div class="outro-stat">
+      <div class="outro-stat-n">84%</div>
+      <div class="outro-stat-l">Ticket deflection</div>
     </div>
-
-  </div><!-- /right-pane -->
-</div><!-- /split-shell -->
-
-
-<!-- ══════════════════════
-     BOTTOM CTA
-══════════════════════ -->
-<div class="bottom-cta">
-  <p style="font-size:0.7rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#2DD4BF;margin-bottom:0.75rem;">
-    Ready to orchestrate your first implementation?
-  </p>
-  <h3 style="font-size:clamp(1.8rem,3vw,2.8rem);font-weight:800;letter-spacing:-0.03em;color:#F8FAFC;margin-bottom:0.75rem;">
-    Watch Beacon run on your product in 7 days.
-  </h3>
-  <p style="font-size:0.95rem;color:#6B7280;margin-bottom:2rem;">
-    No integration required for a proof of concept. We'll map your implementation lifecycle and show you the delta.
-  </p>
-  <a href="#" class="cta-primary">Book a live demo →</a>
-  <a href="#" class="cta-ghost">Read the docs</a>
-</div>
+  </div>
+  <h2 class="outro-headline">
+    Watch it run on<br/><em style="font-weight:300;color:rgba(240,242,248,0.4);">your product.</em>
+  </h2>
+  <p class="outro-sub">No integration required. First proof-of-concept in 7 days.</p>
+  <a href="#" class="btn-cta">Book a live demo →</a>
+</section>
 
 
+<!-- ══════════════════════════════════
+     GSAP
+══════════════════════════════════ -->
 <script>
   gsap.registerPlugin(ScrollTrigger);
 
-  // ── collect all layers and cards ──
-  const layers = gsap.utils.toArray('.logo-layer');   // [logo-layer-1 … 7]
-  const cards  = gsap.utils.toArray('.step-card');    // [card-1 … 7]
-  const progressEl = document.getElementById('progress-current');
+  /* ── step data ── */
+  const STEPS = [
+    { color: '#22C55E', logoParts: ['lp-0'] },
+    { color: '#4F8FFF', logoParts: ['lp-0','lp-b','lp-e'] },
+    { color: '#A78BFA', logoParts: ['lp-0','lp-b','lp-e','lp-a'] },
+    { color: '#F59E0B', logoParts: ['lp-0','lp-b','lp-e','lp-a','lp-c'] },
+    { color: '#06B6D4', logoParts: ['lp-0','lp-b','lp-e','lp-a','lp-c','lp-o'] },
+    { color: '#F43F5E', logoParts: ['lp-0','lp-b','lp-e','lp-a','lp-c','lp-o','lp-n'] },
+    { color: '#2DD4BF', logoParts: ['lp-0','lp-b','lp-e','lp-a','lp-c','lp-o','lp-n','lp-dot'] },
+  ];
 
-  // ── helper: dim all, highlight one ──
-  function activateLayer(index) {
-    layers.forEach((layer, i) => {
-      const isActive = i === index;
-      gsap.to(layer, {
-        opacity:   isActive ? 1 : 0.22,
-        scale:     isActive ? 1.04 : 0.96,
-        filter:    isActive
-          ? 'drop-shadow(0 0 14px rgba(45,212,191,0.55))'
-          : 'none',
-        duration:  0.45,
+  const allLogoParts = ['lp-0','lp-b','lp-e','lp-a','lp-c','lp-o','lp-n','lp-dot'];
+  let currentStep = -1;
+
+  /* ── helper: activate step ── */
+  function activateStep(i) {
+    if (i === currentStep) return;
+    currentStep = i;
+
+    const step = STEPS[i];
+    const color = step.color;
+
+    /* update CSS accent variable on root */
+    document.documentElement.style.setProperty('--accent-live', color);
+
+    /* atmosphere */
+    document.querySelectorAll('.atmo').forEach((el, idx) => {
+      gsap.to(el, {
+        opacity: idx === i ? 1 : 0,
+        duration: 0.8,
+        ease: 'power2.inOut',
+        overwrite: 'auto',
+      });
+    });
+
+    /* glyph swap */
+    document.querySelectorAll('.glyph').forEach((el, idx) => {
+      const isActive = idx === i;
+      gsap.to(el, {
+        opacity: isActive ? 1 : 0,
+        scale:   isActive ? 1 : 0.92,
+        duration: isActive ? 0.7 : 0.4,
+        ease: isActive ? 'power3.out' : 'power2.in',
+        overwrite: 'auto',
+      });
+    });
+
+    /* panels */
+    document.querySelectorAll('.panel').forEach((el, idx) => {
+      const isActive = idx === i;
+      gsap.to(el, {
+        opacity:   isActive ? 1 : 0,
+        y:         isActive ? 0 : (idx < i ? -12 : 16),
+        duration:  0.55,
         ease:      'power2.out',
         overwrite: 'auto',
       });
-      layer.classList.toggle('is-active', isActive);
     });
-    if (progressEl) progressEl.textContent = index + 1;
+
+    /* step counter */
+    document.getElementById('cnt-num').textContent = String(i + 1).padStart(2, '0');
+    gsap.to('#cnt-num', { color, duration: 0.4 });
+
+    /* logo parts — illuminate up to and including current */
+    allLogoParts.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const isLit = step.logoParts.includes(id);
+      el.classList.toggle('lit', isLit);
+      if (isLit) el.style.setProperty('--accent-live', color);
+    });
+
+    /* dots */
+    document.querySelectorAll('.sdot').forEach((dot, idx) => {
+      dot.classList.toggle('active', idx === i);
+      if (idx === i) gsap.to(dot, { background: color, duration: 0.3 });
+      else gsap.to(dot, { background: '#3D4460', duration: 0.3 });
+    });
   }
 
-  // ── initial state: layer 1 active ──
-  activateLayer(0);
+  /* ── glyph glow on enter ── */
+  function pulseGlyph(i) {
+    const glyph = document.getElementById(`glyph-${i + 1}`);
+    if (!glyph) return;
+    gsap.fromTo(glyph,
+      { filter: `drop-shadow(0 0 0px ${STEPS[i].color})` },
+      { filter: `drop-shadow(0 0 40px ${STEPS[i].color})`, duration: 0.6, ease: 'power2.out',
+        onComplete: () => gsap.to(glyph, { filter: `drop-shadow(0 0 18px ${STEPS[i].color})`, duration: 0.8 })
+      }
+    );
+  }
 
-  // ── create a ScrollTrigger for each card ──
-  cards.forEach((card, i) => {
-    ScrollTrigger.create({
-      trigger: card,
-      start:   'top 60%',   // card top crosses 60% of viewport
-      end:     'bottom 40%',
-      onEnter:      () => activateLayer(i),
-      onEnterBack:  () => activateLayer(i),
-    });
-  });
-
-  // ── page-level scroll progress bar ──
+  /* ── ScrollTrigger: one per step threshold ── */
   ScrollTrigger.create({
+    trigger: '#pin-section',
     start: 'top top',
-    end:   'bottom bottom',
-    onUpdate: self => {
-      document.getElementById('scroll-bar').style.width = (self.progress * 100) + '%';
+    end: 'bottom bottom',
+    scrub: false,
+    onUpdate(self) {
+      const raw = self.progress * 7;
+      const step = Math.min(6, Math.floor(raw));
+      if (step !== currentStep) {
+        activateStep(step);
+        pulseGlyph(step);
+      }
     }
   });
 
-  // ── subtle parallax on left pane logo stack ──
-  gsap.to('#logo-stack', {
+  /* ── Subtle parallax: glyph drifts vertically with scroll ── */
+  gsap.to('#hero-glyph', {
+    y: -60,
+    ease: 'none',
+    scrollTrigger: {
+      trigger: '#pin-section',
+      start: 'top top',
+      end: 'bottom bottom',
+      scrub: 2,
+    }
+  });
+
+  /* ── Intro fade-out on scroll ── */
+  gsap.to('.intro', {
+    opacity: 0,
     y: -30,
     ease: 'none',
     scrollTrigger: {
-      trigger: '#split-shell',
-      start:   'top top',
-      end:     'bottom bottom',
-      scrub:   1.5,
+      trigger: '.intro',
+      start: 'center center',
+      end: 'bottom top',
+      scrub: 1,
     }
   });
 
+  /* ── Outro stat counter animation ── */
+  ScrollTrigger.create({
+    trigger: '.outro',
+    start: 'top 75%',
+    onEnter() {
+      gsap.from('.outro-stat-n', {
+        textContent: 0,
+        duration: 1.2,
+        ease: 'power2.out',
+        snap: { textContent: 1 },
+        stagger: 0.15,
+      });
+      gsap.from('.outro-stat, .outro-headline, .outro-sub, .btn-cta', {
+        opacity: 0, y: 24,
+        duration: 0.7,
+        stagger: 0.1,
+        ease: 'power3.out',
+      });
+    },
+    once: true,
+  });
+
+  /* ── Dot click navigation ── */
+  document.querySelectorAll('.sdot').forEach((dot, i) => {
+    dot.addEventListener('click', () => {
+      const sectionTop = document.getElementById('pin-section').offsetTop;
+      const sectionH = document.getElementById('pin-section').offsetHeight;
+      const target = sectionTop + (i / 7) * sectionH + 10;
+      window.scrollTo({ top: target, behavior: 'smooth' });
+    });
+  });
+
+  /* ── Init first step ── */
+  activateStep(0);
+  document.documentElement.style.setProperty('--accent-live', STEPS[0].color);
 </script>
+
 </body>
 </html>
