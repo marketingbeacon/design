@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Beacon.li — AI Implementation Orchestration</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            bg:      '#0B0B0F',
+            surface: '#13131A',
+            border:  '#1E1E2E',
+            blue:    '#3B82F6',
+            teal:    '#2DD4BF',
+            green:   '#22C55E',
+            muted:   '#4B5563',
+            dim:     '#6B7280',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+          },
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+
+  <style>
+    /* ── Base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: #0B0B0F;
+      color: #F1F5F9;
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* ── Layout shell ── */
+    .split-shell {
+      display: flex;
+      align-items: flex-start;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 2rem;
+      position: relative;
+    }
+
+    /* ── LEFT: sticky pane ── */
+    .left-pane {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      width: 42%;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+
+    /* ── RIGHT: scroll column ── */
+    .right-pane {
+      flex: 1;
+      padding: 0 0 20vh 5%;
+    }
+
+    /* ── Logo stack ── */
+    .logo-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+      position: relative;
+    }
+
+    /* connector line running behind layers */
+    .logo-stack::before {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 0; bottom: 0;
+      width: 1px;
+      background: linear-gradient(to bottom, transparent, #1E1E2E 15%, #1E1E2E 85%, transparent);
+      transform: translateX(-50%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Individual logo layer block ── */
+    .logo-layer {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      padding: 0.6rem 1.25rem;
+      border-radius: 12px;
+      cursor: default;
+      opacity: 0.28;
+      transform: scale(0.97);
+      transition: none; /* GSAP controls this */
+      will-change: opacity, transform, filter;
+    }
+
+    /* the visual swatch */
+    .layer-swatch {
+      flex-shrink: 0;
+      width: 52px;
+      height: 52px;
+      border-radius: 10px;
+      border: 1.5px solid #1E1E2E;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+      font-size: 1.4rem;
+      background: #13131A;
+      color: #6B7280;
+      transition: none;
+    }
+
+    .logo-layer.is-active .layer-swatch {
+      border-color: #2DD4BF;
+      background: #0D1F1E;
+      color: #2DD4BF;
+    }
+
+    /* layer meta */
+    .layer-meta { text-align: left; }
+    .layer-step {
+      font-size: 0.6rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #374151;
+      margin-bottom: 0.2rem;
+    }
+    .layer-name {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #9CA3AF;
+      line-height: 1.3;
+    }
+
+    .logo-layer.is-active .layer-step { color: #2DD4BF; }
+    .logo-layer.is-active .layer-name { color: #F1F5F9; }
+
+    /* active indicator bar */
+    .layer-indicator {
+      position: absolute;
+      left: 0; top: 50%;
+      transform: translateY(-50%) scaleY(0);
+      width: 3px;
+      height: 60%;
+      border-radius: 2px;
+      background: linear-gradient(to bottom, #3B82F6, #2DD4BF);
+      transform-origin: center;
+      transition: transform 0.3s ease;
+    }
+    .logo-layer.is-active .layer-indicator {
+      transform: translateY(-50%) scaleY(1);
+    }
+
+    /* ── LAYER-1 special: stepped path visual ── */
+    .swatch-path {
+      position: relative;
+      overflow: hidden;
+    }
+    .swatch-path svg { width: 32px; height: 32px; }
+
+    /* ── Right cards ── */
+    .step-card {
+      min-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 4rem 0;
+      border-bottom: 1px solid #1E1E2E;
+      position: relative;
+    }
+    .step-card:last-child { border-bottom: none; }
+
+    .card-eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #2DD4BF;
+      margin-bottom: 1.25rem;
+    }
+    .card-eyebrow-num {
+      font-family: 'JetBrains Mono', monospace;
+      background: rgba(45,212,191,0.1);
+      border: 1px solid rgba(45,212,191,0.25);
+      border-radius: 4px;
+      padding: 0.15rem 0.5rem;
+    }
+
+    .card-title {
+      font-size: clamp(1.8rem, 3vw, 2.6rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      color: #F8FAFC;
+      margin-bottom: 1rem;
+    }
+    .card-title .hl {
+      background: linear-gradient(135deg, #3B82F6, #2DD4BF);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .card-body {
+      font-size: 0.975rem;
+      line-height: 1.75;
+      color: #6B7280;
+      max-width: 520px;
+      margin-bottom: 1.75rem;
+    }
+    .card-body strong { color: #CBD5E1; font-weight: 600; }
+
+    /* comparison pill row */
+    .compare-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      max-width: 520px;
+    }
+    .compare-item {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.65rem 1rem;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 500;
+    }
+    .compare-item.bad {
+      background: rgba(239,68,68,0.06);
+      border: 1px solid rgba(239,68,68,0.15);
+      color: #9CA3AF;
+    }
+    .compare-item.bad .icon { color: #EF4444; }
+
+    .compare-item.good {
+      background: rgba(45,212,191,0.06);
+      border: 1px solid rgba(45,212,191,0.2);
+      color: #E2E8F0;
+    }
+    .compare-item.good .icon { color: #2DD4BF; }
+
+    /* metric badges */
+    .metrics-row {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-top: 1.5rem;
+    }
+    .metric {
+      background: #13131A;
+      border: 1px solid #1E1E2E;
+      border-radius: 8px;
+      padding: 0.75rem 1.25rem;
+      text-align: center;
+    }
+    .metric-n {
+      font-size: 1.4rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      background: linear-gradient(135deg, #3B82F6, #2DD4BF);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .metric-l {
+      font-size: 0.68rem;
+      color: #6B7280;
+      margin-top: 0.1rem;
+    }
+
+    /* ── Progress bar at top ── */
+    #scroll-bar {
+      position: fixed;
+      top: 0; left: 0;
+      height: 2px;
+      background: linear-gradient(90deg, #3B82F6, #2DD4BF);
+      z-index: 999;
+      width: 0%;
+      transition: width 0.1s linear;
+    }
+
+    /* ── Section header ── */
+    .section-header {
+      text-align: center;
+      padding: 8rem 2rem 5rem;
+      max-width: 760px;
+      margin: 0 auto;
+    }
+    .section-kicker {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #2DD4BF;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+    .kicker-dot {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: #2DD4BF;
+      animation: blink 2s ease-in-out infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    .section-title {
+      font-size: clamp(2.2rem, 4vw, 3.5rem);
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 1.08;
+      color: #F8FAFC;
+      margin-bottom: 1.2rem;
+    }
+    .section-sub {
+      font-size: 1.05rem;
+      color: #6B7280;
+      line-height: 1.7;
+    }
+    .section-sub strong { color: #94A3B8; }
+
+    /* ── Bottom CTA ── */
+    .bottom-cta {
+      text-align: center;
+      padding: 6rem 2rem 8rem;
+      border-top: 1px solid #1E1E2E;
+    }
+    .cta-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: linear-gradient(135deg, #3B82F6, #2DD4BF);
+      color: #fff;
+      font-size: 0.9rem;
+      font-weight: 700;
+      padding: 0.85rem 2.25rem;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 0 32px rgba(59,130,246,0.3);
+      transition: transform 0.2s, box-shadow 0.2s;
+      text-decoration: none;
+    }
+    .cta-primary:hover { transform: translateY(-2px); box-shadow: 0 4px 40px rgba(59,130,246,0.4); }
+    .cta-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: transparent;
+      color: #9CA3AF;
+      font-size: 0.9rem;
+      font-weight: 500;
+      padding: 0.85rem 2rem;
+      border-radius: 8px;
+      border: 1px solid #1E1E2E;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+      text-decoration: none;
+      margin-left: 1rem;
+    }
+    .cta-ghost:hover { border-color: #374151; color: #E2E8F0; }
+
+    /* ── Scroll-progress counter ── */
+    .left-progress {
+      position: absolute;
+      bottom: 2.5rem;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.65rem;
+      color: #374151;
+      letter-spacing: 0.1em;
+      white-space: nowrap;
+    }
+    .left-progress span { color: #2DD4BF; }
+
+    /* ── Responsive ── */
+    @media (max-width: 768px) {
+      .split-shell { flex-direction: column; padding: 0 1rem; }
+      .left-pane { position: relative; height: auto; width: 100%; padding: 3rem 0 2rem; }
+      .right-pane { padding: 0 0 10vh 0; }
+      .logo-stack { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+      .logo-stack::before { display: none; }
+      .layer-meta { display: none; }
+      .logo-layer { width: auto; padding: 0.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- scroll progress bar -->
+<div id="scroll-bar"></div>
+
+<!-- ══════════════════════
+     SECTION HEADER
+══════════════════════ -->
+<div class="section-header">
+  <div class="section-kicker">
+    <div class="kicker-dot"></div>
+    AI Execution Layer · 7 Orchestrated Stages
+  </div>
+  <h2 class="section-title">Implementation that runs itself.<br/>Not your spreadsheet.</h2>
+  <p class="section-sub">
+    Traditional PSA tools hand you a Gantt chart and wish you luck.
+    <strong>Beacon replaces manual coordination</strong> with an intelligent orchestration layer
+    that drives every stage — from first intake to post-live support — automatically.
+  </p>
+</div>
+
+<!-- ══════════════════════
+     STICKY SPLIT
+══════════════════════ -->
+<div class="split-shell" id="split-shell">
+
+  <!-- ── LEFT: Sticky logo timeline ── -->
+  <div class="left-pane" id="left-pane">
+    <div class="logo-stack" id="logo-stack">
+
+      <!-- Layer 1: Inception — stepped path -->
+      <div class="logo-layer" id="logo-layer-1">
+        <div class="layer-indicator"></div>
+        <div class="layer-swatch swatch-path">
+          <!-- SVG placeholder: replace with actual "left green stepped path" SVG -->
+          <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M4 24 L4 14 L12 14 L12 8 L20 8 L20 4 L28 4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="4" cy="24" r="2.5" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="layer-meta">
+          <div class="layer-step">Step 01</div>
+          <div class="layer-name">Inception</div>
+        </div>
+      </div>
+
+      <!-- Layer 2: Solutioning — 'be' -->
+      <div class="logo-layer" id="logo-layer-2">
+        <div class="layer-indicator"></div>
+        <div class="layer-swatch">
+          <!-- Replace with actual SVG for 'be' letterform -->
+          <span style="font-family:'JetBrains Mono',monospace;font-size:1.1rem;letter-spacing:-0.05em;">be</span>
+        </div>
+        <div class="layer-meta">
+          <div class="layer-step">Step 02</div>
+          <div class="layer-name">Solutioning</div>
+        </div>
+      </div>
+
+      <!-- Layer 3: Configuration — 'a' -->
+      <div class="logo-layer" id="logo-layer-3">
+        <div class="layer-indicator"></div>
+        <div class="layer-swatch">
+          <!-- Replace with actual SVG for 'a' letterform -->
+          <span>a</span>
+        </div>
+        <div class="layer-meta">
+          <div class="layer-step">Step 03</div>
+          <div class="layer-name">Configuration</div>
+        </div>
+      </div>
+
+      <!-- Layer 4: Testing — 'c' -->
+      <div class="logo-layer" id="logo-layer-4">
+        <div class="layer-indicator"></div>
+        <div class="layer-swatch">
+          <!-- Replace with actual SVG for 'c' letterform -->
+          <span>c</span>
+        </div>
+        <div class="layer-meta">
+          <div class="layer-step">Step 04</div>
+          <div class="layer-name">Testing</div>
+        </div>
+      </div>
+
+      <!-- Layer 5: Data & Integration — 'o' -->
+      <div class="logo-layer" id="logo-layer-5">
+        <div class="layer-indicator"></div>
+        <div class="layer-swatch">
+          <!-- Replace with actual SVG for 'o' letterform -->
+          <span>o</span>
+        </div>
+        <div class="layer-meta">
+          <div class="layer-step">Step 05</div>
+          <div class="layer-name">Data & Integration</div>
+        </div>
+      </div>
+
+      <!-- Layer 6: Cutover — 'n' -->
+      <div class="logo-layer" id="logo-layer-6">
+        <div class="layer-indicator"></div>
+        <div class="layer-swatch">
+          <!-- Replace with actual SVG for 'n' letterform -->
+          <span>n</span>
+        </div>
+        <div class="layer-meta">
+          <div class="layer-step">Step 06</div>
+          <div class="layer-name">Cutover</div>
+        </div>
+      </div>
+
+      <!-- Layer 7: Hypercare — terminal period + green dot -->
+      <div class="logo-layer" id="logo-layer-7">
+        <div class="layer-indicator"></div>
+        <div class="layer-swatch" style="gap:2px;flex-direction:row;align-items:flex-end;padding-bottom:6px;">
+          <!-- Replace with actual SVG for terminal period + green dot -->
+          <span style="font-size:1.8rem;line-height:1;margin-bottom:-2px;">.</span>
+          <span style="width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block;margin-bottom:4px;"></span>
+        </div>
+        <div class="layer-meta">
+          <div class="layer-step">Step 07</div>
+          <div class="layer-name">Hypercare</div>
+        </div>
+      </div>
+
+    </div><!-- /logo-stack -->
+
+    <!-- scroll counter -->
+    <div class="left-progress" id="left-progress">
+      Step <span id="progress-current">1</span> of 7
+    </div>
+  </div><!-- /left-pane -->
+
+
+  <!-- ── RIGHT: Scrolling cards ── -->
+  <div class="right-pane" id="right-pane">
+
+    <!-- ─── CARD 1: Inception ─── -->
+    <div class="step-card" id="card-1" data-layer="1">
+      <div class="card-eyebrow">
+        <span class="card-eyebrow-num">01</span>
+        Inception
+      </div>
+      <h3 class="card-title">Stop starting from<br/><span class="hl">a blank slide deck.</span></h3>
+      <p class="card-body">
+        Every enterprise implementation begins the same way: a post-sales handoff call, a half-filled discovery doc,
+        and a CS manager manually piecing together scope from Salesforce notes.
+        <strong>Beacon's Inception layer closes the loop the moment a deal is won.</strong>
+        It ingests CRM data, maps stakeholder roles, surfaces risk signals, and generates a structured
+        implementation brief — before your first kickoff invite goes out.
+      </p>
+      <div class="compare-row">
+        <div class="compare-item bad">
+          <span class="icon">✕</span>
+          PSA tools: Manual data entry from Salesforce into a new project record
+        </div>
+        <div class="compare-item good">
+          <span class="icon">✓</span>
+          Beacon: Auto-populated brief, risk flags, and resource allocation in minutes
+        </div>
+      </div>
+      <div class="metrics-row">
+        <div class="metric"><div class="metric-n">4h → 12m</div><div class="metric-l">Kickoff prep time</div></div>
+        <div class="metric"><div class="metric-n">100%</div><div class="metric-l">CRM data captured</div></div>
+      </div>
+    </div>
+
+    <!-- ─── CARD 2: Solutioning ─── -->
+    <div class="step-card" id="card-2" data-layer="2">
+      <div class="card-eyebrow">
+        <span class="card-eyebrow-num">02</span>
+        Solutioning
+      </div>
+      <h3 class="card-title">Scope that <span class="hl">closes deals,</span><br/>not re-opens them.</h3>
+      <p class="card-body">
+        Vague SoWs create scope creep. Scope creep creates churn.
+        Beacon's Solutioning layer generates a <strong>precise, dependency-mapped Statement of Work</strong>
+        using your product's configuration library — so every deliverable is defined,
+        priced, and approved before an engineer touches a single setting.
+        No more "we assumed that was included."
+      </p>
+      <div class="compare-row">
+        <div class="compare-item bad">
+          <span class="icon">✕</span>
+          PSA tools: SoW drafted in Word, shared over email, version conflicts guaranteed
+        </div>
+        <div class="compare-item good">
+          <span class="icon">✓</span>
+          Beacon: Live SoW with e-sign, change tracking, and automatic milestone creation
+        </div>
+      </div>
+      <div class="metrics-row">
+        <div class="metric"><div class="metric-n">62%</div><div class="metric-l">Less scope creep</div></div>
+        <div class="metric"><div class="metric-n">3 days</div><div class="metric-l">SoW turnaround</div></div>
+      </div>
+    </div>
+
+    <!-- ─── CARD 3: Configuration ─── -->
+    <div class="step-card" id="card-3" data-layer="3">
+      <div class="card-eyebrow">
+        <span class="card-eyebrow-num">03</span>
+        Configuration
+      </div>
+      <h3 class="card-title">Environment setup<br/><span class="hl">without the ticket queue.</span></h3>
+      <p class="card-body">
+        Configuration is where implementations stall. An engineer submits a request.
+        IT queues it. Someone misreads a spec. Rollback. Repeat.
+        <strong>Beacon's Configuration layer replaces that loop with automated playbooks</strong>
+        — provisioning tenants, applying role permissions, configuring integrations,
+        and running live validation checks against your product spec. No humans in the loop
+        for tier-1 setup tasks.
+      </p>
+      <div class="compare-row">
+        <div class="compare-item bad">
+          <span class="icon">✕</span>
+          PSA tools: Task assigned to engineer, manually executed, no automated validation
+        </div>
+        <div class="compare-item good">
+          <span class="icon">✓</span>
+          Beacon: Playbook triggers on milestone, runs atomically, surfaces failures instantly
+        </div>
+      </div>
+      <div class="metrics-row">
+        <div class="metric"><div class="metric-n">80%</div><div class="metric-l">Setup automated</div></div>
+        <div class="metric"><div class="metric-n">0</div><div class="metric-l">Config rework loops</div></div>
+      </div>
+    </div>
+
+    <!-- ─── CARD 4: Testing ─── -->
+    <div class="step-card" id="card-4" data-layer="4">
+      <div class="card-eyebrow">
+        <span class="card-eyebrow-num">04</span>
+        Testing
+      </div>
+      <h3 class="card-title">UAT that finds bugs<br/><span class="hl">before your customer does.</span></h3>
+      <p class="card-body">
+        Most PSA-managed UAT cycles are a shared spreadsheet of test cases,
+        manually executed by a customer who has never touched the product.
+        <strong>Beacon runs automated test suites against every environment</strong>
+        before a single user clicks accept — covering smoke tests, regression sets,
+        and edge-case validation. Your customer shows up to UAT to confirm, not discover.
+      </p>
+      <div class="compare-row">
+        <div class="compare-item bad">
+          <span class="icon">✕</span>
+          PSA tools: Customer-run UAT via spreadsheet, defects logged in a separate Jira
+        </div>
+        <div class="compare-item good">
+          <span class="icon">✓</span>
+          Beacon: Automated pre-UAT suite, defect triage AI, evidence auto-attached to milestone
+        </div>
+      </div>
+      <div class="metrics-row">
+        <div class="metric"><div class="metric-n">97%</div><div class="metric-l">Test pass rate pre-UAT</div></div>
+        <div class="metric"><div class="metric-n">2.5×</div><div class="metric-l">Faster acceptance</div></div>
+      </div>
+    </div>
+
+    <!-- ─── CARD 5: Data & Integration ─── -->
+    <div class="step-card" id="card-5" data-layer="5">
+      <div class="card-eyebrow">
+        <span class="card-eyebrow-num">05</span>
+        Data &amp; Integration
+      </div>
+      <h3 class="card-title">Migration pipelines,<br/><span class="hl">not migration prayers.</span></h3>
+      <p class="card-body">
+        Data migration is the stage most likely to blow your timeline.
+        Manual ETL scripts, last-minute schema surprises, and no rollback plan
+        turn a two-day task into a two-week crisis.
+        <strong>Beacon's Data layer runs validated, schema-mapped migration pipelines</strong>
+        with real-time integrity checks, automated reconciliation reports,
+        and one-click rollback — so go-live is a decision, not a gamble.
+      </p>
+      <div class="compare-row">
+        <div class="compare-item bad">
+          <span class="icon">✕</span>
+          PSA tools: Migration tracked as a single task; no visibility into record-level status
+        </div>
+        <div class="compare-item good">
+          <span class="icon">✓</span>
+          Beacon: Row-level progress, live reconciliation, automated anomaly flagging
+        </div>
+      </div>
+      <div class="metrics-row">
+        <div class="metric"><div class="metric-n">99.8%</div><div class="metric-l">Migration accuracy</div></div>
+        <div class="metric"><div class="metric-n">60%</div><div class="metric-l">Faster data go-live</div></div>
+      </div>
+    </div>
+
+    <!-- ─── CARD 6: Cutover ─── -->
+    <div class="step-card" id="card-6" data-layer="6">
+      <div class="card-eyebrow">
+        <span class="card-eyebrow-num">06</span>
+        Cutover
+      </div>
+      <h3 class="card-title">Go-live without<br/><span class="hl">the war room.</span></h3>
+      <p class="card-body">
+        The traditional cutover is a 10-person bridge call at midnight,
+        running through a 47-step runbook on a shared screen.
+        <strong>Beacon orchestrates cutover automatically</strong> — pre-flight health checks,
+        sequential cutover steps with conditional logic, real-time status dashboards,
+        and instant rollback triggers if a health check fails.
+        Your team watches the dashboard, not a spreadsheet.
+      </p>
+      <div class="compare-row">
+        <div class="compare-item bad">
+          <span class="icon">✕</span>
+          PSA tools: Manual runbook, checklist in Confluence, human coordination via Slack
+        </div>
+        <div class="compare-item good">
+          <span class="icon">✓</span>
+          Beacon: Automated runbook execution, conditional branching, live health scoring
+        </div>
+      </div>
+      <div class="metrics-row">
+        <div class="metric"><div class="metric-n">4h → 47m</div><div class="metric-l">Avg cutover duration</div></div>
+        <div class="metric"><div class="metric-n">Zero</div><div class="metric-l">Failed cutovers</div></div>
+      </div>
+    </div>
+
+    <!-- ─── CARD 7: Hypercare ─── -->
+    <div class="step-card" id="card-7" data-layer="7">
+      <div class="card-eyebrow">
+        <span class="card-eyebrow-num">07</span>
+        Hypercare
+      </div>
+      <h3 class="card-title">Post-launch support<br/><span class="hl">without the surge.</span></h3>
+      <p class="card-body">
+        The first 30 days after go-live flood your CS team with tier-1 tickets
+        that should never reach a human.
+        <strong>Beacon's Hypercare layer deflects 84% of post-launch tickets</strong>
+        through self-serve automation — intelligent triage, contextual knowledge surfacing,
+        and escalation routing that only involves your CSM when it genuinely needs them.
+        CSAT goes up. Burnout goes down.
+      </p>
+      <div class="compare-row">
+        <div class="compare-item bad">
+          <span class="icon">✕</span>
+          PSA tools: Hypercare = a shared inbox and a senior CSM on standby
+        </div>
+        <div class="compare-item good">
+          <span class="icon">✓</span>
+          Beacon: AI triage, self-serve resolution, escalation only for true edge cases
+        </div>
+      </div>
+      <div class="metrics-row">
+        <div class="metric"><div class="metric-n">84%</div><div class="metric-l">Ticket deflection</div></div>
+        <div class="metric"><div class="metric-n">4.8/5</div><div class="metric-l">Post-launch CSAT</div></div>
+      </div>
+    </div>
+
+  </div><!-- /right-pane -->
+</div><!-- /split-shell -->
+
+
+<!-- ══════════════════════
+     BOTTOM CTA
+══════════════════════ -->
+<div class="bottom-cta">
+  <p style="font-size:0.7rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#2DD4BF;margin-bottom:0.75rem;">
+    Ready to orchestrate your first implementation?
+  </p>
+  <h3 style="font-size:clamp(1.8rem,3vw,2.8rem);font-weight:800;letter-spacing:-0.03em;color:#F8FAFC;margin-bottom:0.75rem;">
+    Watch Beacon run on your product in 7 days.
+  </h3>
+  <p style="font-size:0.95rem;color:#6B7280;margin-bottom:2rem;">
+    No integration required for a proof of concept. We'll map your implementation lifecycle and show you the delta.
+  </p>
+  <a href="#" class="cta-primary">Book a live demo →</a>
+  <a href="#" class="cta-ghost">Read the docs</a>
+</div>
+
+
+<script>
+  gsap.registerPlugin(ScrollTrigger);
+
+  // ── collect all layers and cards ──
+  const layers = gsap.utils.toArray('.logo-layer');   // [logo-layer-1 … 7]
+  const cards  = gsap.utils.toArray('.step-card');    // [card-1 … 7]
+  const progressEl = document.getElementById('progress-current');
+
+  // ── helper: dim all, highlight one ──
+  function activateLayer(index) {
+    layers.forEach((layer, i) => {
+      const isActive = i === index;
+      gsap.to(layer, {
+        opacity:   isActive ? 1 : 0.22,
+        scale:     isActive ? 1.04 : 0.96,
+        filter:    isActive
+          ? 'drop-shadow(0 0 14px rgba(45,212,191,0.55))'
+          : 'none',
+        duration:  0.45,
+        ease:      'power2.out',
+        overwrite: 'auto',
+      });
+      layer.classList.toggle('is-active', isActive);
+    });
+    if (progressEl) progressEl.textContent = index + 1;
+  }
+
+  // ── initial state: layer 1 active ──
+  activateLayer(0);
+
+  // ── create a ScrollTrigger for each card ──
+  cards.forEach((card, i) => {
+    ScrollTrigger.create({
+      trigger: card,
+      start:   'top 60%',   // card top crosses 60% of viewport
+      end:     'bottom 40%',
+      onEnter:      () => activateLayer(i),
+      onEnterBack:  () => activateLayer(i),
+    });
+  });
+
+  // ── page-level scroll progress bar ──
+  ScrollTrigger.create({
+    start: 'top top',
+    end:   'bottom bottom',
+    onUpdate: self => {
+      document.getElementById('scroll-bar').style.width = (self.progress * 100) + '%';
+    }
+  });
+
+  // ── subtle parallax on left pane logo stack ──
+  gsap.to('#logo-stack', {
+    y: -30,
+    ease: 'none',
+    scrollTrigger: {
+      trigger: '#split-shell',
+      start:   'top top',
+      end:     'bottom bottom',
+      scrub:   1.5,
+    }
+  });
+
+</script>
+</body>
+</html>
